@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cricket Star – Vote</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: linear-gradient(145deg, #ffe4ec 0%, #ffb7c5 100%);
+            font-family: 'Segoe UI', 'Poppins', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 1rem;
+        }
+        .card {
+            background: rgba(255, 248, 250, 0.96);
+            backdrop-filter: blur(8px);
+            border-radius: 2rem;
+            padding: 2rem;
+            max-width: 500px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+        }
+        h1 {
+            font-size: 2rem;
+            background: linear-gradient(135deg, #d6336c, #b81b4f);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+        input, button {
+            width: 100%;
+            padding: 12px;
+            margin: 10px 0;
+            border-radius: 50px;
+            border: none;
+            font-size: 1rem;
+        }
+        input {
+            background: #fff0f3;
+            text-align: center;
+            font-weight: bold;
+        }
+        button {
+            background: #d81b60;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        button:hover {
+            background: #c2185b;
+            transform: scale(1.02);
+        }
+        .reward-preview {
+            background: #fce4ec;
+            border-radius: 1rem;
+            padding: 1rem;
+            margin: 1rem 0;
+            font-size: 0.9rem;
+            text-align: left;
+        }
+        .cooldown-timer {
+            font-size: 0.9rem;
+            color: #ad1457;
+            background: #fff0f3;
+            padding: 8px;
+            border-radius: 50px;
+            margin: 10px 0;
+        }
+        .footer {
+            font-size: 0.7rem;
+            color: #ad6a82;
+            margin-top: 1rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>🏏 CRICKET STAR VOTE</h1>
+        <div class="reward-preview">
+            🎁 <strong>Each vote gives you:</strong>
+            <ul>
+                <li>💰 +5,000 credits</li>
+                <li>🎲 2 random players (90% 70-75 / 10% 80-99)</li>
+            </ul>
+            ⏰ Cooldown: 24 hours
+        </div>
+        <input type="text" id="userId" placeholder="Enter your Discord User ID" required>
+        <button id="voteBtn">🗳️ VOTE NOW</button>
+        <div id="cooldownMsg" class="cooldown-timer" style="display: none;"></div>
+        <div class="footer">Get your Discord ID: Enable Developer Mode → Right-click your name → Copy ID</div>
+    </div>
+
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-database-compat.js"></script>
+    <script>
+        // Firebase configuration (your exact config)
+        const firebaseConfig = {
+            apiKey: "AIzaSyAbHT-riSeCPY9ciZzXlu2SGqov81k0abo",
+            authDomain: "election-game-72b29.firebaseapp.com",
+            databaseURL: "https://election-game-72b29-default-rtdb.firebaseio.com",
+            projectId: "election-game-72b29",
+            storageBucket: "election-game-72b29.firebasestorage.app",
+            messagingSenderId: "196898428884",
+            appId: "1:196898428884:web:7026906951a8660183a841"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+
+        const userIdInput = document.getElementById('userId');
+        const voteBtn = document.getElementById('voteBtn');
+        const cooldownDiv = document.getElementById('cooldownMsg');
+
+        async function checkCooldown(userId) {
+            if (!userId) return true;
+            try {
+                const snapshot = await database.ref('votes/' + userId).once('value');
+                const lastVote = snapshot.val() || 0;
+                const remaining = 86400 - (Math.floor(Date.now() / 1000) - lastVote);
+                if (remaining > 0) {
+                    const hours = Math.floor(remaining / 3600);
+                    const minutes = Math.floor((remaining % 3600) / 60);
+                    cooldownDiv.style.display = 'block';
+                    cooldownDiv.innerText = `⏳ You already voted. Next vote in ${hours}h ${minutes}m.`;
+                    return false;
+                } else {
+                    cooldownDiv.style.display = 'none';
+                    return true;
+                }
+            } catch (e) {
+                console.error(e);
+                return true;
+            }
+        }
+
+        userIdInput.addEventListener('input', () => {
+            const uid = userIdInput.value.trim();
+            if (uid) checkCooldown(uid);
+        });
+
+        voteBtn.addEventListener('click', async () => {
+            const userId = userIdInput.value.trim();
+            if (!userId) {
+                alert('Please enter your Discord User ID.');
+                return;
+            }
+            const canVote = await checkCooldown(userId);
+            if (!canVote) return;
+
+            voteBtn.disabled = true;
+            voteBtn.innerText = '⏳ PROCESSING...';
+
+            try {
+                await database.ref('pending_votes/' + userId).set(true);
+                alert('Vote request sent! The bot will process it shortly and DM you the rewards.');
+                userIdInput.value = '';
+                cooldownDiv.style.display = 'none';
+            } catch (err) {
+                alert('Error: ' + err.message);
+            } finally {
+                voteBtn.disabled = false;
+                voteBtn.innerText = '🗳️ VOTE NOW';
+            }
+        });
+
+        // Real‑time cooldown display when entering ID
+        userIdInput.addEventListener('change', () => {
+            const uid = userIdInput.value.trim();
+            if (uid) {
+                database.ref('votes/' + uid).on('value', (snapshot) => {
+                    const lastVote = snapshot.val() || 0;
+                    const remaining = 86400 - (Math.floor(Date.now() / 1000) - lastVote);
+                    if (remaining > 0) {
+                        const hours = Math.floor(remaining / 3600);
+                        const minutes = Math.floor((remaining % 3600) / 60);
+                        cooldownDiv.style.display = 'block';
+                        cooldownDiv.innerText = `⏳ Next vote in ${hours}h ${minutes}m.`;
+                    } else {
+                        cooldownDiv.style.display = 'none';
+                    }
+                });
+            }
+        });
+    </script>
+</body>
+</html>
